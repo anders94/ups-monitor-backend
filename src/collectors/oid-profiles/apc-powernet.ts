@@ -36,19 +36,23 @@ export const apcPowernetProfile: OidProfile = {
     outputApparentPower: '1.3.6.1.4.1.318.1.1.1.4.2.9.0', // VA
 
     // UPS Status (1.3.6.1.4.1.318.1.1.1.4.1.*)
-    outputSource: '1.3.6.1.4.1.318.1.1.1.4.1.1.0', // 1=other, 2=none, 3=normal, 4=bypass, 5=battery, 6=booster, 7=reducer
+    // upsBasicOutputStatus - NOT the same codes as RFC 1628 upsOutputSource:
+    // 1=unknown, 2=onLine, 3=onBattery, 4=onSmartBoost, 5=timedSleeping, 6=softwareBypass, 7=off,
+    // 8=rebooting, 9=switchedBypass, 10=hardwareFailureBypass, 11=sleepingUntilPowerReturn, 12=onSmartTrim
+    outputSource: '1.3.6.1.4.1.318.1.1.1.4.1.1.0',
 
     // Advanced Status (1.3.6.1.4.1.318.1.1.1.11.*)
-    alarmsPresent: '1.3.6.1.4.1.318.1.1.1.11.1.1.0', // Number of active alarms
+    // upsBasicStateOutputState - string of '0'/'1' flags; flag 1 = abnormal condition present
+    alarmsPresent: '1.3.6.1.4.1.318.1.1.1.11.1.1.0',
   },
   transforms: {
     batteryStatus: parseBatteryStatus,
     batteryRunTimeRemaining: centisecondsToSeconds,
     outputCurrent: tenthsToWhole,
-    onBattery: (outputSource: number) => outputSource === 5, // 5 = battery
-    onLine: (outputSource: number) => outputSource === 3, // 3 = normal
-    onBypass: (outputSource: number) => outputSource === 4, // 4 = bypass
-    alarmsPresent: (count: number) => count > 0,
+    onBattery: (status: number) => status === 3,
+    onLine: (status: number) => [2, 4, 12].includes(status), // boost and trim still run from mains
+    onBypass: (status: number) => [6, 9, 10].includes(status),
+    alarmsPresent: (flags: Buffer | string) => String(flags).charAt(0) === '1',
   },
 };
 

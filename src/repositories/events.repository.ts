@@ -90,12 +90,12 @@ export class EventsRepository {
       const result = await db.query<any>(`
         UPDATE battery_events
         SET
-          event_end = $1,
-          duration_seconds = EXTRACT(EPOCH FROM ($1 - event_start))::INTEGER,
-          battery_capacity_end_percent = $2,
+          event_end = $1::timestamptz,
+          duration_seconds = EXTRACT(EPOCH FROM ($1::timestamptz - event_start))::INTEGER,
+          battery_capacity_end_percent = $2::numeric,
           battery_capacity_drop_percent = CASE
-            WHEN battery_capacity_start_percent IS NOT NULL AND $2 IS NOT NULL
-            THEN battery_capacity_start_percent - $2
+            WHEN battery_capacity_start_percent IS NOT NULL AND $2::numeric IS NOT NULL
+            THEN battery_capacity_start_percent - $2::numeric
             ELSE NULL
           END,
           max_load_percent = $3,
@@ -155,8 +155,8 @@ export class EventsRepository {
           updated_at as "updatedAt"
         FROM battery_events
         WHERE device_id = $1
-          AND event_start >= $2
           AND event_start <= $3
+          AND (event_end IS NULL OR event_end >= $2)
         ORDER BY event_start DESC
         LIMIT $4
       `, [deviceId, start, end, limit]);
@@ -196,8 +196,8 @@ export class EventsRepository {
           updated_at as "updatedAt"
         FROM battery_events
         WHERE device_id = ANY($1)
-          AND event_start >= $2
           AND event_start <= $3
+          AND (event_end IS NULL OR event_end >= $2)
         ORDER BY event_start DESC
         LIMIT $4
       `, [deviceIds, start, end, limit]);
