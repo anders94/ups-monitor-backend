@@ -159,7 +159,7 @@ export class SnmpService {
   /**
    * Parse SNMP varbinds into UpsMetrics
    */
-  private parseMetrics(
+  parseMetrics(
     varbinds: SnmpValue[],
     oidMapping: Record<string, string>,
     transforms: Record<string, (value: any) => any>
@@ -249,17 +249,15 @@ export class SnmpService {
       }
     }
 
-    // Derive status flags from outputSource if not already set
+    // Derive status flags from outputSource. Codes differ between MIBs, so the
+    // profile decides; RFC 1628 codes are the fallback.
     if (outputSource !== undefined) {
-      if (metrics.onBattery === undefined) {
-        metrics.onBattery = outputSource === 5;
-      }
-      if (metrics.onLine === undefined) {
-        metrics.onLine = outputSource === 3;
-      }
-      if (metrics.onBypass === undefined) {
-        metrics.onBypass = outputSource === 4;
-      }
+      const derive = (flag: string, rfc1628Code: number): boolean =>
+        transforms[flag] ? transforms[flag](outputSource) : outputSource === rfc1628Code;
+
+      metrics.onBattery = derive('onBattery', 5);
+      metrics.onLine = derive('onLine', 3);
+      metrics.onBypass = derive('onBypass', 4);
     }
 
     // Set defaults if still undefined
